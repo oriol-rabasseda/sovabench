@@ -98,8 +98,8 @@ The MLLM-to-Embedding framework treats MLLMs as black-box visual describers. Ins
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/orabasseda/mllm_embedding.git
-cd mllm_embedding
+git clone https://github.com/orabasseda/sovabench.git
+cd sovabench
 ```
 
 ### 2. Create a Conda environment and install flash-attention
