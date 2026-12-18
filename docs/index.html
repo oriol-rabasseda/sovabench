@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOVABench: A Vehicle Surveillance Action Retrieval Benchmark for Multimodal Large Language Models</title>
+<meta name="description" content="Project page for “SOVABench: A Vehicle Surveillance Action Retrieval Benchmark for Multimodal Large Language Models” (WACV 2026 Workshops): a retrieval benchmark of opposite vehicle actions in real surveillance footage, and a training-free framework that turns MLLM descriptions into embeddings.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="SOVABench: A Vehicle Surveillance Action Retrieval Benchmark for Multimodal Large Language Models">
+<meta property="og:description" content="Seven pairs of opposite vehicle actions from real surveillance footage, two retrieval protocols, and the MLLM-to-Embedding framework. Best inter-pair score 38.3 mAP; every model stays within 3.6 points of random on the intra-pair protocol.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 9H3m0 0 5-5M3 9l5 5' fill='none' stroke='%232453cf' stroke-width='3'/%3E%3Cpath d='M17 23h12m0 0-5-5m5 5-5 5' fill='none' stroke='%231a2233' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/wdth.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/newsreader@5.3.1/opsz.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/newsreader@5.3.1/opsz-italic.css">
+<style>
+/* Blue marks MLLM-to-Embedding, the paper's framework; grey marks the contrastive baselines.
+   Reds, from dark to light, rank the error modes by severity.
+   Figures are loaded from the figures/ folder next to this file. */
+:root{
+  --paper:#ffffff;
+  --ink:#1a2233;
+  --graphite:#586174;
+  --hairline:#dde2ea;
+  --wash:#f4f6f9;
+  --ours:#2453cf;
+  --ours-deep:#1a3fa6;
+  --ours-wash:#ecf1fd;
+  --ours-soft:#b8c7f1;
+  --base:#747e91;
+  --bar:#a3abb8;
+  --e1:#7c1d13;
+  --e2:#b3342a;
+  --e3:#d9604f;
+  --e4:#ee9d90;
+  --display:"Archivo Variable","Archivo","Helvetica Neue",Arial,sans-serif;
+  --text:"Newsreader Variable","Newsreader",Georgia,"Times New Roman",serif;
+  --code:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  --measure:66ch;
+  --side:172px;
+  --gap:48px;
+  --pad:28px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{color-scheme:light;-webkit-text-size-adjust:100%;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--text);font-size:1.125rem;line-height:1.62;font-optical-sizing:auto;text-rendering:optimizeLegibility}
+a{color:var(--ours);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{color:var(--ours-deep);text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--ours);outline-offset:3px}
+p{text-wrap:pretty}
+img{max-width:100%}
+.nw{white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- Hero ---------- */
+.hero{max-width:1120px;margin:0 auto;padding:76px var(--pad) 0}
+.title{font-family:var(--display);font-stretch:72%;font-weight:720;font-size:clamp(2.25rem,1.1rem + 3.9vw,3.875rem);line-height:1.02;letter-spacing:-.004em;margin:0 0 30px;max-width:17em;text-wrap:balance}
+.authors{font-family:var(--display);font-stretch:94%;font-weight:520;font-size:1.1875rem;line-height:1.45;margin:0 0 6px}
+.author{white-space:nowrap}
+.authors a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--hairline);text-decoration-thickness:2px;text-underline-offset:.24em}
+.authors a:hover{text-decoration-color:var(--ours)}
+.authors sup,.affils sup{font-size:.62em;font-weight:620;line-height:0;margin-left:.1em}
+.affils{font-family:var(--display);font-stretch:94%;font-size:.96rem;color:var(--graphite);margin:0 0 20px}
+.affils span{display:inline-block;margin-right:1.25em}
+.venue{font-size:1.0625rem;color:var(--graphite);margin:0 0 26px;max-width:var(--measure)}
+.venue em{color:var(--ink)}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.tag{display:inline-flex;align-items:center;font-family:var(--display);font-stretch:88%;font-weight:620;font-size:1rem;line-height:1;letter-spacing:.005em;color:var(--ink);text-decoration:none;padding:.62em 1.05em .66em;border:1.5px solid var(--ink);border-radius:2px;background:var(--paper);cursor:pointer}
+.tag:hover{background:var(--ink);color:#fff;text-decoration:none}
+.tag-primary{background:var(--ours);border-color:var(--ours);color:#fff}
+.tag-primary:hover{background:var(--ours-deep);border-color:var(--ours-deep)}
+
+/* ---------- Figures ---------- */
+figure{margin:0}
+figcaption{font-size:1rem;line-height:1.5;color:var(--graphite);max-width:var(--measure);margin-top:12px}
+figcaption b{color:var(--ink);font-weight:600}
+.fig-link{display:block;cursor:zoom-in;text-decoration:none}
+.fig-link img{display:block;width:100%;height:auto}
+.fig{margin:28px 0 32px}
+.ph-missing{display:flex;align-items:center;justify-content:center;width:100%;min-height:200px;padding:16px;border:1.5px dashed #c3cad6;background:var(--wash);color:var(--graphite);font-family:var(--display);font-stretch:94%;font-size:.86rem;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+.strip-box{aspect-ratio:64/9;background:var(--wash)}
+.strip-box .fig-link,.strip-box img{width:100%;height:100%}
+.strip-box img{object-fit:cover}
+.strip-box .ph-missing{min-height:0;height:100%;padding:4px 10px}
+
+/* Teaser: four clips, each named in the left column */
+.teaser{max-width:1120px;margin:56px auto 0;padding:0 var(--pad)}
+.clips{display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--gap);row-gap:10px;align-items:center;margin:0}
+.clip-name{font-family:var(--display);font-stretch:86%;font-weight:640;font-size:1.0625rem;line-height:1.2;margin:0}
+.timeline{grid-column:2;display:flex;align-items:center;gap:10px;font-family:var(--display);font-stretch:90%;font-size:.86rem;color:var(--graphite);margin-bottom:-2px}
+.timeline::after{content:"";flex:1;height:0;border-top:1.5px solid var(--bar)}
+.timeline span:last-child{order:2}
+.teaser figcaption{margin-left:calc(var(--side) + var(--gap));margin-top:16px}
+
+/* ---------- Sections ---------- */
+.sec{max-width:1120px;margin:0 auto;padding:0 var(--pad)}
+main>.sec:first-child{margin-top:60px}
+.sec-in{display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--gap);border-top:1px solid var(--hairline);padding:52px 0 64px}
+.side{font-family:var(--display);font-stretch:80%;font-weight:700;font-size:1.5rem;line-height:1.1;margin:0;position:sticky;top:28px;align-self:start}
+.body{min-width:0}
+.body>:first-child{margin-top:0}
+.body p{max-width:var(--measure);margin:0 0 1.05em}
+.body h3{font-family:var(--display);font-stretch:86%;font-weight:660;font-size:1.3125rem;line-height:1.25;margin:56px 0 12px}
+.body h3:first-child{margin-top:0}
+.body h4{font-family:var(--display);font-stretch:88%;font-weight:640;font-size:1.0625rem;line-height:1.3;margin:36px 0 8px}
+sub,sup{line-height:0}
+
+/* Protocols */
+.protocols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:8px 0 6px}
+.protocols h4{margin-top:0}
+.protocols p{font-size:1.0625rem}
+.metric{font-family:var(--display);font-stretch:92%;font-size:.94rem;color:var(--graphite);margin-top:-2px !important}
+.metric b{color:var(--ink);font-weight:640}
+
+/* Equations */
+.eq{display:flex;align-items:center;justify-content:space-between;gap:24px;max-width:var(--measure);margin:6px 0 26px;overflow-x:auto}
+.eq math{font-size:1.22rem;font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math,serif}
+.eq-no{font-family:var(--display);font-stretch:90%;color:var(--graphite);font-size:1rem}
+
+/* Framework */
+.fw{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:40px;align-items:start;margin:4px 0 0}
+.fw-fig{position:sticky;top:28px}
+.fw-fig .ph-missing{min-height:420px}
+.fw-fig figcaption{font-family:var(--display);font-stretch:92%;font-size:.9rem;line-height:1.4}
+.fw-text p{max-width:none}
+.prompt{max-width:var(--measure);margin:18px 0 22px;border-left:3px solid var(--ours);background:var(--ours-wash);padding:14px 18px 6px}
+.prompt dt{font-family:var(--display);font-stretch:90%;font-weight:640;font-size:.86rem;color:var(--ours-deep)}
+.prompt dd{margin:2px 0 12px;font-size:1.0625rem;line-height:1.5}
+
+/* Opposite pairs */
+.pairs{margin:22px 0 10px;max-width:780px;font-family:var(--display);font-stretch:94%}
+.pr,.pairs-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 128px;column-gap:0}
+.pairs-head{font-size:.84rem;font-weight:620;color:var(--graphite);line-height:1.25;padding-bottom:8px;border-bottom:1.5px solid var(--ink)}
+.pairs-head .ph-intra{grid-column:1 / 3;text-align:center}
+.pairs-head .ph-inter{padding-left:22px}
+.pr{padding:9px 0 10px;border-bottom:1px solid var(--hairline)}
+.pr-l,.pr-r{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pr-l{align-items:flex-end;padding-right:10px;border-right:1px solid var(--graphite)}
+.pr-r{align-items:flex-start;padding-left:10px}
+.pr-lab{font-size:.97rem;font-weight:560;line-height:1.25}
+.pr-l .pr-lab{text-align:right}
+.pr-lab b{font-weight:700;font-variant-numeric:tabular-nums}
+.pr-bar{display:block;height:12px;background:var(--bar);min-width:2px}
+.pr-l .pr-bar{border-radius:4px 0 0 4px}
+.pr-r .pr-bar{border-radius:0 4px 4px 0}
+.pr-i{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding-left:22px}
+.pr-i b{font-size:.97rem;font-weight:700;font-variant-numeric:tabular-nums}
+.pr-i .pr-bar{border-radius:0 4px 4px 0;background:var(--base)}
+.pr-i .none{font-size:.88rem;color:var(--graphite);line-height:1.25}
+.pr-total{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 128px;font-size:.88rem;color:var(--graphite);padding-top:8px}
+.pr-total span:first-child{grid-column:1 / 3;text-align:center}
+.pr-total span:last-child{padding-left:22px}
+
+/* ---------- Explorer ---------- */
+.explorer{margin:24px 0 30px;--xp-name:208px;--xp-val:118px;--xp-col:16px}
+.ex-controls{display:flex;flex-wrap:wrap;gap:14px 32px;margin:0 0 18px}
+.ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ctl-label{font-family:var(--display);font-stretch:90%;font-weight:620;font-size:.96rem;margin-right:6px}
+.seg{font-family:var(--display);font-stretch:90%;font-weight:620;font-size:.96rem;line-height:1;padding:.55em .95em .6em;border:1.5px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink);cursor:pointer}
+.seg:hover{background:var(--wash)}
+.seg[aria-pressed="true"],.seg[aria-selected="true"]{background:var(--ink);color:#fff}
+.xp{position:relative;font-family:var(--display);font-stretch:94%}
+.xp-head,.xp-row,.xp-group{display:grid;grid-template-columns:var(--xp-name) minmax(0,1fr) var(--xp-val);column-gap:var(--xp-col);align-items:center}
+.xp-head{position:relative;z-index:1;font-size:.84rem;font-weight:620;color:var(--graphite);line-height:1.2;padding-bottom:6px;border-bottom:1.5px solid var(--ink)}
+.xp-head .xp-hval{text-align:right}
+.xp-axis{position:relative;height:36px}
+.xp-tick{position:absolute;bottom:0;transform:translateX(-50%);font-weight:480;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xp-tick.first{transform:none}
+.xp-tick.last{transform:translateX(-100%)}
+.xp-rlab{position:absolute;top:0;transform:translateX(-50%);font-weight:560;color:var(--ink);white-space:nowrap}
+.xp-rlab.left{transform:none}
+.xp-body{position:relative}
+.xp-grid{position:absolute;top:0;bottom:0;left:calc(var(--xp-name) + var(--xp-col));right:calc(var(--xp-val) + var(--xp-col));pointer-events:none}
+.xp-gl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--hairline)}
+.xp-rand{position:absolute;top:-6px;bottom:0;width:0;border-left:1.5px dashed var(--graphite);transition:left .35s ease}
+.xp-group{padding:18px 0 4px}
+.xp-group span{grid-column:1 / -1;justify-self:start;font-size:.84rem;font-weight:620;color:var(--graphite);position:relative;background:var(--paper);padding-right:8px}
+.xp-row{min-height:36px;padding:3px 0;outline-offset:-2px;cursor:default}
+.xp-row:hover,.xp-row:focus-visible{background:rgba(26,34,51,.045)}
+.xp-name{font-size:.97rem;font-weight:580;line-height:1.2}
+.xp-name small{display:block;font-size:.78rem;font-weight:450;color:var(--graphite)}
+.xp-track{position:relative;height:28px}
+.xp-link{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--ours-soft);transition:left .35s ease,width .35s ease}
+.dot{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;box-shadow:0 0 0 2px var(--paper);transition:left .35s ease}
+.dot-t{background:var(--ours)}
+.dot-g{background:var(--paper);border:2px solid var(--ours)}
+.dot-c{background:var(--base)}
+.xp-val{text-align:right;font-variant-numeric:tabular-nums;font-size:.97rem;white-space:nowrap}
+.xp-val .g{color:var(--graphite)}
+.xp-val .arr{color:var(--graphite);margin:0 .2em}
+.xp-val b{font-weight:700}
+.xp-val .na{color:var(--graphite);font-size:.88rem}
+.xp.ranked .xp-group{display:none}
+.xp.ranked .xp-name small{display:block}
+.xp-name small{display:none}
+.ex-legend{font-family:var(--display);font-stretch:94%;font-size:.88rem;line-height:1.5;color:var(--graphite);margin:14px 0 0 !important;max-width:none !important}
+.ex-legend .k{display:inline-flex;align-items:center;gap:6px;margin-right:18px;white-space:nowrap}
+.ex-legend .k[hidden]{display:none}
+.kd{display:inline-block;width:11px;height:11px;border-radius:50%}
+.kd-t{background:var(--ours)}
+.kd-g{border:2px solid var(--ours)}
+.kd-c{background:var(--base)}
+.kd-r{width:0;height:13px;border-radius:0;border-left:1.5px dashed var(--graphite)}
+#xp-note{margin-top:4px !important}
+
+details.full{margin-top:28px;max-width:860px}
+details.full summary{font-family:var(--display);font-stretch:92%;font-weight:620;font-size:1rem;cursor:pointer;color:var(--ours);width:max-content;max-width:100%}
+details.full summary:hover{color:var(--ours-deep)}
+details.full[open] summary{margin-bottom:6px}
+
+/* ---------- Tables ---------- */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.data{border-collapse:collapse;font-family:var(--display);font-stretch:94%;font-size:.95rem;line-height:1.3;font-variant-numeric:tabular-nums;margin:16px 0 8px;width:100%}
+.data th,.data td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--hairline);white-space:nowrap}
+.data th:first-child,.data td:first-child{text-align:left;padding-left:0}
+.data thead th{font-weight:620;font-size:.84rem;color:var(--graphite);vertical-align:bottom}
+.data thead tr:last-child th,.data thead th[rowspan]{border-bottom:1.5px solid var(--ink)}
+.data thead .span{text-align:center;border-bottom:1px solid var(--hairline)}
+.data tbody th{font-weight:540}
+.data .l{text-align:left}
+.data small{font-size:.8rem;font-weight:450;color:var(--graphite)}
+.data .grp th{color:var(--graphite);font-weight:620;font-size:.84rem;padding-top:20px;text-align:left}
+.data tr.ours th,.data tr.ours td{background:var(--ours-wash)}
+.data tr.ours th{font-weight:640}
+.data td.best{font-weight:760}
+.data tr.rnd th,.data tr.rnd td{color:var(--graphite)}
+.data tr.sep th,.data tr.sep td{border-top:1.5px solid var(--ink)}
+.t2{max-width:780px}
+.t3 th,.t3 td{padding-left:8px;padding-right:8px}
+.t3 tbody th small{display:block;margin-top:1px}
+.t-small{max-width:440px}
+.tcap{font-size:.98rem;line-height:1.5;color:var(--graphite);max-width:var(--measure);margin:8px 0 0}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.duo h4{margin-top:0}
+.fig-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:720px}
+.fig-pair .ph-missing{aspect-ratio:6/5;min-height:0}
+.fig-pair+.tcap{margin-top:14px}
+
+/* ---------- Error analysis ---------- */
+.err{margin-top:20px}
+.err-bar{display:flex;gap:2px;height:30px;max-width:780px;margin:0 0 6px}
+.err-bar span{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-stretch:90%;font-weight:700;font-size:.9rem;color:#fff;min-width:0}
+.err-bar span:first-child{border-radius:4px 0 0 4px}
+.err-bar span:last-child{border-radius:0 4px 4px 0}
+.err-bar .s4{color:var(--ink)}
+.s1{background:var(--e1)}.s2{background:var(--e2)}.s3{background:var(--e3)}.s4{background:var(--e4)}.s5{background:var(--ours)}
+.err-scale{display:flex;justify-content:space-between;max-width:780px;font-family:var(--display);font-stretch:92%;font-size:.84rem;color:var(--graphite);margin:0 0 20px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.tabs .seg{display:inline-flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;flex:none}
+.seg[aria-selected="true"] .sw{box-shadow:0 0 0 1.5px #fff}
+.seg b{font-weight:700;font-variant-numeric:tabular-nums}
+.panel-def{max-width:var(--measure)}
+.cases{display:grid;gap:26px;margin:20px 0 6px;max-width:780px}
+.case .strip-box{aspect-ratio:9/2;max-width:560px}
+.case .strip-box img{object-fit:contain;background:var(--paper)}
+.case figcaption{max-width:none;margin-top:10px;font-size:1.0625rem;line-height:1.5;color:var(--ink)}
+.case figcaption p{margin:0 0 .35em;max-width:var(--measure)}
+.case .lbl{font-family:var(--display);font-stretch:90%;font-weight:640;font-size:.9rem;color:var(--graphite);margin-right:.4em}
+.case .ans{font-style:italic}
+.case .ans .lbl{font-style:normal}
+
+/* ---------- Citation ---------- */
+.bib{background:var(--wash);border:1px solid var(--hairline)}
+.bib pre{margin:0;padding:20px 22px;overflow-x:auto;font-family:var(--code);font-size:.8rem;line-height:1.6;color:var(--ink)}
+.bib-actions{margin-top:14px}
+
+/* ---------- Footer ---------- */
+.foot{max-width:1120px;margin:0 auto;padding:0 var(--pad) 72px}
+.foot-in{display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--gap);border-top:1px solid var(--hairline);padding-top:26px;font-size:.98rem;line-height:1.55;color:var(--graphite)}
+.foot-in p{margin:0 0 .7em;max-width:var(--measure)}
+.foot-in b{color:var(--ink);font-weight:600}
+
+/* ---------- Tooltip ---------- */
+.tip{position:fixed;z-index:20;left:0;top:0;pointer-events:none;background:var(--paper);border:1px solid var(--hairline);box-shadow:0 8px 28px rgba(26,34,51,.14);padding:10px 12px 9px;font-family:var(--display);font-stretch:94%;font-size:.86rem;line-height:1.35;color:var(--ink);max-width:360px}
+.tip[hidden]{display:none}
+.tip-t{color:var(--graphite);margin-bottom:6px;font-size:.8rem}
+.tip-r{display:flex;gap:10px;align-items:baseline}
+.tip-r b{font-weight:700;font-variant-numeric:tabular-nums;min-width:6.4em}
+.tip-r span{color:var(--graphite)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:920px){
+  :root{--pad:22px}
+  .hero{padding-top:48px}
+  .sec-in,.foot-in{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;margin-bottom:18px}
+  .clips{grid-template-columns:minmax(0,1fr);row-gap:4px}
+  .clip-name{margin-top:10px}
+  .timeline{grid-column:1}
+  .teaser figcaption{margin-left:0}
+}
+@media (max-width:720px){
+  body{font-size:1.0625rem}
+  .protocols,.duo,.fw{grid-template-columns:minmax(0,1fr)}
+  .fw-fig{max-width:300px;position:static;order:-1}
+  .fig-pair{grid-template-columns:minmax(0,1fr);max-width:420px}
+  .explorer{--xp-name:104px;--xp-val:84px;--xp-col:10px}
+  .xp-name{font-size:.88rem}
+  .xp-val{font-size:.84rem}
+  .xp-head{font-size:.78rem}
+  .pr,.pairs-head,.pr-total{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px}
+  .pairs-head .ph-inter,.pr-i,.pr-total span:last-child{padding-left:12px}
+  .pr-lab{font-size:.9rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .dot,.xp-link,.xp-rand{transition:none}
+}
+@media print{
+  .links,.ex-controls,.bib-actions,details.full summary,.tabs{display:none}
+  .side{position:static}
+  [role="tabpanel"][hidden]{display:block}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1 class="title">SOVABench: A Vehicle Surveillance Action Retrieval Benchmark for Multimodal Large Language Models</h1>
+  <p class="authors">
+    <span class="author"><a href="https://scholar.google.com/citations?user=hp4udc8AAAAJ">Oriol Rabasseda</a><sup>2</sup>,</span>
+    <span class="author">Zenjie Li<sup>1</sup>,</span>
+    <span class="author"><a href="https://vbn.aau.dk/da/persons/117162/">Kamal Nasrollahi</a><sup>1,3</sup>,</span>
+    <span class="author"><a href="https://sergioescalera.com/">Sergio Escalera</a><sup>2,3</sup></span>
+  </p>
+  <p class="affils"><span><sup>1</sup>Milestone Systems A/S, Denmark</span><span><sup>2</sup>Universitat de Barcelona and Computer Vision Center, Spain</span><span><sup>3</sup>Aalborg University, Denmark</span></p>
+  <p class="venue">Published in the <em>Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV) Workshops</em>, 2026, pages 95–104.</p>
+  <nav class="links" aria-label="Paper, preprint, code and citation">
+    <a class="tag tag-primary" href="https://ieeexplore.ieee.org/document/11617731">Paper</a>
+    <a class="tag" href="https://arxiv.org/abs/2601.04824">arXiv</a>
+    <a class="tag" href="https://github.com/oriol-rabasseda/sovabench">Code</a>
+    <a class="tag" href="https://github.com/oriol-rabasseda/sovabench/tree/main/datasets">Benchmark files</a>
+    <a class="tag" href="#citation">BibTeX</a>
+  </nav>
+</header>
+
+<figure class="teaser">
+  <div class="clips">
+    <p class="timeline" aria-hidden="true"><span>time</span></p>
+    <p class="clip-name">Close trunk</p>
+    <div class="strip-box"><a class="fig-link" href="figures/Figure_1a1.png"><img src="figures/Figure_1a1.png" width="1600" height="225" data-fig="1a1" alt="Close trunk, four frames in time order: A person closes the luggage compartment of a white coach."></a></div>
+    <p class="clip-name">Open vehicle door</p>
+    <div class="strip-box"><a class="fig-link" href="figures/Figure_1a2.png"><img src="figures/Figure_1a2.png" width="1600" height="225" data-fig="1a2" alt="Open vehicle door, four frames in time order: A man walks up to a red pickup truck and opens its door."></a></div>
+    <p class="clip-name">Start</p>
+    <div class="strip-box"><a class="fig-link" href="figures/Figure_1a3.png"><img src="figures/Figure_1a3.png" width="1600" height="225" data-fig="1a3" alt="Start, four frames in time order: A parked silver car starts moving."></a></div>
+    <p class="clip-name">Turn left</p>
+    <div class="strip-box"><a class="fig-link" href="figures/Figure_1a4.png"><img src="figures/Figure_1a4.png" width="1600" height="225" data-fig="1a4" alt="Turn left, four frames in time order: Seen from above, a dark SUV crosses a parking lot and turns left."></a></div>
+  </div>
+  <figcaption>Four of the 14 SOVABench actions, each shown as four frames of one clip. Every clip is cut to the duration of its action and cropped around the people and vehicles involved.</figcaption>
+</figure>
+
+<main>
+<section class="sec" id="abstract" aria-labelledby="h-abstract">
+  <div class="sec-in">
+    <h2 class="side" id="h-abstract">Abstract</h2>
+    <div class="body">
+      <p>Automatic identification of events and recurrent behavior analysis are critical for video surveillance. However, most existing content-based video retrieval benchmarks focus on scene-level similarity and do not evaluate the action discrimination required in surveillance. To address this gap, we introduce SOVABench (Surveillance Opposite Vehicle Actions Benchmark), a real-world retrieval benchmark built from surveillance footage and centered on vehicle-related actions. SOVABench defines two evaluation protocols (inter-pair and intra-pair) to assess cross-action discrimination and temporal direction understanding. Although action distinctions are generally intuitive for human observers, our experiments show that they remain challenging for state-of-the-art vision and multimodal models.</p>
+      <p>Leveraging the visual reasoning and instruction-following capabilities of Multimodal Large Language Models (MLLMs), we present a training-free framework for producing interpretable embeddings from MLLM-generated descriptions for both images and videos. The framework achieves strong performance on SOVABench as well as on several spatial and counting benchmarks where contrastive Vision-Language Models often fail.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="benchmark" aria-labelledby="h-benchmark">
+  <div class="sec-in">
+    <h2 class="side" id="h-benchmark">The benchmark</h2>
+    <div class="body">
+      <p>SOVABench is built from two surveillance datasets, MEVA and the VIRAT validation set. Each vehicle-related activity becomes one clip, cut to the annotated duration of the activity and cropped to a region that encloses every actor throughout it. The footage covers many scenes, so the background alone does not give the action away, and because surveillance cameras are static, the crops stay steady and keep the motion intact.</p>
+      <p>The 14 actions form seven pairs of opposites, such as loading and unloading a vehicle. The two actions of a pair look alike and differ mainly in how they unfold over time.</p>
+
+      <figure class="pairs" aria-labelledby="pairs-cap">
+        <div class="pairs-head" aria-hidden="true"><span class="ph-intra">Intra-pair: clips per action</span><span class="ph-inter">Inter-pair: queries per pair</span></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Open vehicle door <b>303</b></span><span class="pr-bar" style="width:100%"></span></div><div class="pr-r"><span class="pr-lab"><b>301</b> Close vehicle door</span><span class="pr-bar" style="width:99.34%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>421</b><span class="pr-bar" style="width:94.18%"></span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Enter vehicle <b>261</b></span><span class="pr-bar" style="width:86.14%"></span></div><div class="pr-r"><span class="pr-lab"><b>212</b> Exit vehicle</span><span class="pr-bar" style="width:69.97%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>133</b><span class="pr-bar" style="width:29.75%"></span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Turn left <b>252</b></span><span class="pr-bar" style="width:83.17%"></span></div><div class="pr-r"><span class="pr-lab"><b>204</b> Turn right</span><span class="pr-bar" style="width:67.33%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>447</b><span class="pr-bar" style="width:100%"></span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Start <b>167</b></span><span class="pr-bar" style="width:55.12%"></span></div><div class="pr-r"><span class="pr-lab"><b>215</b> Stop</span><span class="pr-bar" style="width:70.96%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>274</b><span class="pr-bar" style="width:61.3%"></span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Drive forward <b>83</b></span><span class="pr-bar" style="width:27.39%"></span></div><div class="pr-r"><span class="pr-lab"><b>90</b> Reverse</span><span class="pr-bar" style="width:29.7%"></span></div><div class="pr-i"><span class="none">Intra-pair only</span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Load vehicle <b>54</b></span><span class="pr-bar" style="width:17.82%"></span></div><div class="pr-r"><span class="pr-lab"><b>61</b> Unload vehicle</span><span class="pr-bar" style="width:20.13%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>68</b><span class="pr-bar" style="width:15.21%"></span></div></div>
+        <div class="pr"><div class="pr-l"><span class="pr-lab"><span class="sr-only">Intra-pair clips: </span>Open trunk <b>49</b></span><span class="pr-bar" style="width:16.17%"></span></div><div class="pr-r"><span class="pr-lab"><b>48</b> Close trunk</span><span class="pr-bar" style="width:15.84%"></span></div><div class="pr-i"><span class="sr-only">Inter-pair queries: </span><b>80</b><span class="pr-bar" style="width:17.9%"></span></div></div>
+        <div class="pr-total" aria-hidden="true"><span>2,300 clips</span><span>1,423 queries</span></div>
+        <figcaption id="pairs-cap">The seven opposite pairs. Drive forward and reverse always co-occur with other vehicle movements, such as turning, so that pair takes part only in the intra-pair protocol.</figcaption>
+      </figure>
+
+      <h3>Two protocols</h3>
+      <div class="protocols">
+        <div>
+          <h4>Inter-pair</h4>
+          <p class="metric">Metric: <b>mAP</b>, one-versus-all over 6 classes</p>
+          <p>Both actions of a pair are merged into one class, so this protocol asks whether a model tells different kinds of action apart. Each of the 1,423 queries must retrieve clips of its own pair from 9,882 clips. 8,459 of them are distractors: human-only activities from the same footage, relevant to surveillance but with no vehicle involved.</p>
+        </div>
+        <div>
+          <h4>Intra-pair</h4>
+          <p class="metric">Metric: <b>Pair-mAP</b>, binary within each of 7 pairs</p>
+          <p>Each pair is a retrieval set of its own, in which only the opposite action counts as non-relevant. A model has to tell opening from closing, or loading from unloading, which hinges on the direction of time. There are 2,300 queries and no distractors.</p>
+        </div>
+      </div>
+      <p>Pair-mAP averages the sample-level mAP obtained within each pair <i>p</i> of the set of pairs <i>C</i>:</p>
+      <div class="eq">
+        <math display="block" aria-label="Pair-mAP equals one over the number of pairs, times the sum over pairs p from 1 to the number of pairs of mAP p">
+          <mrow>
+            <mtext>Pair-mAP</mtext>
+            <mo>=</mo>
+            <mfrac><mn>1</mn><mrow><mo stretchy="false">|</mo><mi>C</mi><mo stretchy="false">|</mo></mrow></mfrac>
+            <munderover><mo>∑</mo><mrow><mi>p</mi><mo>=</mo><mn>1</mn></mrow><mrow><mo stretchy="false">|</mo><mi>C</mi><mo stretchy="false">|</mo></mrow></munderover>
+            <msub><mtext>mAP</mtext><mi>p</mi></msub>
+          </mrow>
+        </math>
+        <span class="eq-no">(1)</span>
+      </div>
+      <p>Every query clip shows exactly one action and no other action of the benchmark, and human annotators checked that each action is complete and visible. All clips are used for testing.</p>
+
+      <div class="fig-pair">
+        <figure class="sub">
+          <a class="fig-link" href="figures/Figure_2b.png"><img src="figures/Figure_2b.png" width="600" height="500" data-fig="2b" loading="lazy" alt="Histogram of clip durations: most clips last under 5 seconds, with the peak between 2 and 3 seconds, and almost none last more than 10 seconds."></a>
+          <figcaption><b>(b)</b> Clip duration, in seconds</figcaption>
+        </figure>
+        <figure class="sub">
+          <a class="fig-link" href="figures/Figure_2c.png"><img src="figures/Figure_2c.png" width="600" height="500" data-fig="2c" loading="lazy" alt="Scatter plot of clip width against height in pixels: most crops are under 500 by 500 pixels, and the rest spread up to about 2000 by 1000 pixels in many different shapes."></a>
+          <figcaption><b>(c)</b> Crop width and height, in pixels</figcaption>
+        </figure>
+      </div>
+      <p class="tcap">Inter-pair clips, distractors included. Clips typically last 1 to 10 seconds, and cropping leaves frames of unusual shapes and sizes, which is a challenge in itself.</p>
+
+      <h3>Compared with other retrieval benchmarks</h3>
+      <p>Existing content-based video retrieval benchmarks measure scene or event similarity. SOVABench targets actions. It has fewer clips than those benchmarks but far more queries, which are the samples that the score is computed on.</p>
+      <div class="scroll">
+        <table class="data t2">
+          <thead><tr><th scope="col">Dataset</th><th scope="col" class="l">Metric</th><th scope="col">Clips</th><th scope="col">Queries</th><th scope="col" class="l">Retrieval task</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">FIVR-200K</th><td class="l">mAP</td><td>226k</td><td>100</td><td class="l">Fine-grained incident retrieval</td></tr>
+            <tr><th scope="row">VCDB</th><td class="l">Precision and recall</td><td>100.5k</td><td>528</td><td class="l">Near-duplicate retrieval</td></tr>
+            <tr><th scope="row">EVVE</th><td class="l">mAP</td><td>102.4k</td><td>620</td><td class="l">Event retrieval</td></tr>
+            <tr class="ours"><th scope="row">SOVABench, inter-pair</th><td class="l">mAP</td><td>9.9k</td><td>1,423</td><td class="l">Action retrieval</td></tr>
+            <tr class="ours"><th scope="row">SOVABench, intra-pair</th><td class="l">Pair-mAP</td><td>2.3k</td><td>2,300</td><td class="l">Opposite action retrieval</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tcap">All datasets are video.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="framework" aria-labelledby="h-framework">
+  <div class="sec-in">
+    <h2 class="side" id="h-framework">MLLM-to-Embedding</h2>
+    <div class="body">
+      <div class="fw">
+        <div class="fw-text">
+          <p>Contrastive models compress a clip into one fixed vector. The framework instead asks an MLLM to describe the clip, following an instruction, and embeds the description. It needs no training and treats the MLLM as a black box, so the same pipeline works for images, videos and models behind an API.</p>
+          <p>The answer <i>t</i>&nbsp;=&nbsp;𝒢(ℐ,&nbsp;<i>p</i>) of the MLLM 𝒢 to the visual input ℐ and the instruction <i>p</i> is split into lines, and each line into sentences with NLTK. A sentence encoder ℰ (GTE-Large) embeds every sentence on its own:</p>
+          <div class="eq">
+            <math display="block" aria-label="e equals the union, over sentences t i in split of t, of E of t i">
+              <mrow>
+                <mi>𝐞</mi>
+                <mo>=</mo>
+                <munder><mo>⋃</mo><mrow><msub><mi>t</mi><mi>i</mi></msub><mo>∈</mo><mi>split</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></munder>
+                <mi>ℰ</mi><mo stretchy="false">(</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo>
+              </mrow>
+            </math>
+            <span class="eq-no">(2)</span>
+          </div>
+          <p>Two clips are then as similar as their two most similar sentences, with cosine similarity:</p>
+          <div class="eq">
+            <math display="block" aria-label="S of e 1 and e 2 equals the maximum, over sentence embeddings e i 1 in e 1 and e j 2 in e 2, of sim of e i 1 and e j 2">
+              <mrow>
+                <mi>𝒮</mi><mo stretchy="false">(</mo><msup><mi>𝐞</mi><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msup><mo>,</mo><msup><mi>𝐞</mi><mrow><mo stretchy="false">(</mo><mn>2</mn><mo stretchy="false">)</mo></mrow></msup><mo stretchy="false">)</mo>
+                <mo>=</mo>
+                <munder><mo movablelimits="false">max</mo><mrow><msubsup><mi>𝐞</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo>∈</mo><msup><mi>𝐞</mi><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msup><mo>,</mo><mspace width="0.3em"/><msubsup><mi>𝐞</mi><mi>j</mi><mrow><mo stretchy="false">(</mo><mn>2</mn><mo stretchy="false">)</mo></mrow></msubsup><mo>∈</mo><msup><mi>𝐞</mi><mrow><mo stretchy="false">(</mo><mn>2</mn><mo stretchy="false">)</mo></mrow></msup></mrow></munder>
+                <mspace width="0.2em"/>
+                <mi>sim</mi><mo stretchy="false">(</mo><msubsup><mi>𝐞</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo>,</mo><msubsup><mi>𝐞</mi><mi>j</mi><mrow><mo stretchy="false">(</mo><mn>2</mn><mo stretchy="false">)</mo></mrow></msubsup><mo stretchy="false">)</mo>
+              </mrow>
+            </math>
+            <span class="eq-no">(3)</span>
+          </div>
+          <p>Splitting keeps arbitrarily long answers usable and limits the weight of irrelevant text, and the maximum lets a single decisive observation, such as a key motion cue, settle the match.</p>
+        </div>
+        <figure class="fw-fig">
+          <a class="fig-link" href="figures/Figure_3.png"><img src="figures/Figure_3.png" data-fig="3" loading="lazy" alt="Pipeline: a filmstrip and the instruction “Briefly classify the actions occurring in this video.” go to an MLLM, which produces a description; the description is split into sentences, and a sentence embedder turns each sentence into an embedding."></a>
+          <figcaption>Overview of the framework</figcaption>
+        </figure>
+      </div>
+
+      <h3>General or task-aware instruction</h3>
+      <p>The general instruction simply asks the model to describe the image or video. The task-aware instruction names the kind of information to extract, but never the class names or the protocol, so the evaluation stays zero-shot. The one used for SOVABench:</p>
+      <dl class="prompt">
+        <dt>Instruction</dt>
+        <dd>Briefly classify the actions occurring in this video.</dd>
+        <dt>System prompt</dt>
+        <dd>You are an expert video analysis model specialized in action recognition. Focus on how subjects and objects change and move over time rather than on static appearances or backgrounds. Infer the actions by reasoning about motion, temporal progression, and interactions across the video frames.</dd>
+      </dl>
+      <p>Videos are sampled at 1 frame per second and decoded greedily, so the descriptions are deterministic.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="results" aria-labelledby="h-results">
+  <div class="sec-in">
+    <h2 class="side" id="h-results">Results</h2>
+    <div class="body">
+      <h3>SOVABench</h3>
+      <p>Every model clears the inter-pair random baseline of 3.4 mAP by a wide margin. MiniCPM-V 4.5 with the task-aware instruction is best at 38.3 mAP, and CLIP4Clip is the strongest contrastive model at 36.6. The intra-pair protocol is another matter: no model gets more than 3.6 points above the random 50.3 Pair-mAP.</p>
+
+      <div class="explorer">
+        <div class="ex-controls">
+          <div class="ctl" role="group" aria-labelledby="metric-label">
+            <span class="ctl-label" id="metric-label">Show</span>
+            <button type="button" class="seg" data-metric="inter" aria-pressed="true">Inter-pair</button>
+            <button type="button" class="seg" data-metric="intra" aria-pressed="false">Intra-pair</button>
+            <button type="button" class="seg" data-metric="constr" aria-pressed="false">Inter-pair, no distractors</button>
+            <button type="button" class="seg" data-metric="speed" aria-pressed="false">Speed</button>
+          </div>
+          <div class="ctl" role="group" aria-labelledby="order-label">
+            <span class="ctl-label" id="order-label">Order</span>
+            <button type="button" class="seg" data-order="family" aria-pressed="true">By model type</button>
+            <button type="button" class="seg" data-order="score" aria-pressed="false">By score</button>
+          </div>
+        </div>
+        <div class="xp" id="xp" role="figure" aria-labelledby="xp-note">
+          <div class="xp-head" aria-hidden="true">
+            <span>Model</span>
+            <div class="xp-axis" id="xp-axis"><span class="xp-tick first" style="left:0%">0</span><span class="xp-tick" style="left:20%">10</span><span class="xp-tick" style="left:40%">20</span><span class="xp-tick" style="left:60%">30</span><span class="xp-tick" style="left:80%">40</span><span class="xp-tick last" style="left:100%">50</span><span class="xp-rlab left" style="left:6.8%">random 3.4</span></div>
+            <span class="xp-hval" id="xp-unit">mAP</span>
+          </div>
+          <div class="xp-body" id="xp-body">
+            <div class="xp-grid" id="xp-grid" aria-hidden="true"><span class="xp-gl" style="left:0%"></span><span class="xp-gl" style="left:20%"></span><span class="xp-gl" style="left:40%"></span><span class="xp-gl" style="left:60%"></span><span class="xp-gl" style="left:80%"></span><span class="xp-gl" style="left:100%"></span><span class="xp-rand" style="left:6.8%"></span></div>
+            <div class="xp-group" data-fam="img"><span>Contrastive image-VLMs</span></div>
+            <div class="xp-row" tabindex="0" data-key="clip_l14"><span class="xp-name">CLIP-ViT-L-14<small>Contrastive image-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:58.2%"></span></div><span class="xp-val"><span>29.1</span></span></div>
+            <div class="xp-row" tabindex="0" data-key="siglip2"><span class="xp-name">SigLIP2-Giant<small>Contrastive image-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:61.2%"></span></div><span class="xp-val"><span>30.6</span></span></div>
+            <div class="xp-row" tabindex="0" data-key="meru"><span class="xp-name">MERU<small>Contrastive image-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:57.2%"></span></div><span class="xp-val"><span>28.6</span></span></div>
+            <div class="xp-group" data-fam="vid"><span>Contrastive video-VLMs</span></div>
+            <div class="xp-row" tabindex="0" data-key="videoclip"><span class="xp-name">VideoCLIP<small>Contrastive video-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:69%"></span></div><span class="xp-val"><span>34.5</span></span></div>
+            <div class="xp-row" tabindex="0" data-key="clip4clip"><span class="xp-name">CLIP4Clip<small>Contrastive video-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:73.2%"></span></div><span class="xp-val"><span>36.6</span></span></div>
+            <div class="xp-row" tabindex="0" data-key="actionclip"><span class="xp-name">ActionCLIP<small>Contrastive video-VLM</small></span><div class="xp-track" aria-hidden="true"><span class="dot dot-c" style="left:65.6%"></span></div><span class="xp-val"><span>32.8</span></span></div>
+            <div class="xp-group" data-fam="gen"><span>General MLLMs</span></div>
+            <div class="xp-row" tabindex="0" data-key="internvl"><span class="xp-name">InternVL3.5 8B<small>General MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:55.4%;width:15.4%"></span><span class="dot dot-g" style="left:55.4%"></span><span class="dot dot-t" style="left:70.8%"></span></div><span class="xp-val"><span class="g">27.7</span><span class="arr">→</span><b>35.4</b></span></div>
+            <div class="xp-row" tabindex="0" data-key="minicpm"><span class="xp-name">MiniCPM-V 4.5<small>General MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:68.8%;width:7.8%"></span><span class="dot dot-g" style="left:68.8%"></span><span class="dot dot-t" style="left:76.6%"></span></div><span class="xp-val"><span class="g">34.4</span><span class="arr">→</span><b>38.3</b></span></div>
+            <div class="xp-group" data-fam="vmllm"><span>Video-MLLMs</span></div>
+            <div class="xp-row" tabindex="0" data-key="videollava"><span class="xp-name">VideoLLaVA 7B<small>Video-MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:49.8%;width:4.8%"></span><span class="dot dot-g" style="left:49.8%"></span><span class="dot dot-t" style="left:54.6%"></span></div><span class="xp-val"><span class="g">24.9</span><span class="arr">→</span><b>27.3</b></span></div>
+            <div class="xp-row" tabindex="0" data-key="videollama3"><span class="xp-name">VideoLlama3 7B<small>Video-MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:58.4%;width:6.4%"></span><span class="dot dot-g" style="left:64.8%"></span><span class="dot dot-t" style="left:58.4%"></span></div><span class="xp-val"><span class="g">32.4</span><span class="arr">→</span><b>29.2</b></span></div>
+            <div class="xp-row" tabindex="0" data-key="videochat"><span class="xp-name">VideoChat-R1 7B<small>Video-MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:50.2%;width:13%"></span><span class="dot dot-g" style="left:50.2%"></span><span class="dot dot-t" style="left:63.2%"></span></div><span class="xp-val"><span class="g">25.1</span><span class="arr">→</span><b>31.6</b></span></div>
+            <div class="xp-group" data-fam="api"><span>API MLLMs</span></div>
+            <div class="xp-row" tabindex="0" data-key="gemini"><span class="xp-name">Gemini 2.5 Flash<small>API MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:55.8%;width:10.6%"></span><span class="dot dot-g" style="left:55.8%"></span><span class="dot dot-t" style="left:66.4%"></span></div><span class="xp-val"><span class="g">27.9</span><span class="arr">→</span><b>33.2</b></span></div>
+            <div class="xp-row" tabindex="0" data-key="qwen3"><span class="xp-name">Qwen3-VL 235B A22B<small>API MLLM</small></span><div class="xp-track" aria-hidden="true"><span class="xp-link" style="left:29.4%;width:28.8%"></span><span class="dot dot-g" style="left:29.4%"></span><span class="dot dot-t" style="left:58.2%"></span></div><span class="xp-val"><span class="g">14.7</span><span class="arr">→</span><b>29.1</b></span></div>
+          </div>
+        </div>
+        <p class="ex-legend"><span class="k"><span class="kd kd-g" aria-hidden="true"></span>MLLM-to-Embedding, general instruction</span><span class="k"><span class="kd kd-t" aria-hidden="true"></span>MLLM-to-Embedding, task-aware instruction</span><span class="k"><span class="kd kd-c" aria-hidden="true"></span>Contrastive VLM</span><span class="k" id="key-random"><span class="kd kd-r" aria-hidden="true"></span>Random</span></p>
+        <p class="ex-legend" id="xp-note">Inter-pair protocol: mAP over 1,423 queries among 9,882 clips. Hover over a row, or focus it with the keyboard, to see all of its numbers.</p>
+      </div>
+
+      <p>Video-MLLMs show no consistent advantage over general MLLMs, which suggests that their temporal modeling does not fit the short, atomic actions of surveillance. The large API models do not necessarily surpass the open-source ones: on the inter-pair protocol, both stay below MiniCPM-V 4.5. The task-aware instruction raises inter-pair mAP for six of the seven MLLMs, by up to 14.4 points for Qwen3-VL 235B A22B, and it also makes every MLLM whose speed was measured faster, because the answers are shorter and more focused.</p>
+      <p>Without the human-only distractors, all the remaining clips involve vehicles and look more alike, and the advantage of MLLMs grows: 44.8 mAP for the best MLLM against 41.4 for the best contrastive model, from a random baseline of 23.7. Contrastive models remain much faster, at 0.47 to 22.88 clips per second against 0.06 to 0.44 for the MLLMs.</p>
+
+      <details class="full">
+        <summary>All numbers</summary>
+        <div class="scroll">
+          <table class="data">
+            <thead><tr><th scope="col">Model</th><th scope="col" class="l">Instruction</th><th scope="col">Inter-pair<br><small>mAP</small></th><th scope="col">Intra-pair<br><small>Pair-mAP</small></th><th scope="col">Inter-pair, no distractors<br><small>mAP</small></th><th scope="col">Speed<br><small>clips per second</small></th></tr></thead>
+            <tbody>
+              <tr class="rnd"><th scope="row">Random</th><td class="l"></td><td>3.4</td><td>50.3</td><td>23.7</td><td>–</td></tr>
+              <tr class="grp"><th colspan="6" scope="rowgroup">Contrastive image-VLMs</th></tr>
+              <tr><th scope="row">CLIP-ViT-L-14</th><td class="l"></td><td>29.1</td><td>51.3</td><td>37.4</td><td class="best">22.88</td></tr>
+              <tr><th scope="row">SigLIP2-Giant</th><td class="l"></td><td>30.6</td><td>51.1</td><td>38.7</td><td>3.94</td></tr>
+              <tr><th scope="row">MERU</th><td class="l"></td><td>28.6</td><td>51.3</td><td>36.9</td><td>21.25</td></tr>
+              <tr class="grp"><th colspan="6" scope="rowgroup">Contrastive video-VLMs</th></tr>
+              <tr><th scope="row">VideoCLIP</th><td class="l"></td><td>34.5</td><td>51.4</td><td>41.4</td><td>0.47</td></tr>
+              <tr><th scope="row">CLIP4Clip</th><td class="l"></td><td>36.6</td><td>51.4</td><td>36.6</td><td>9.63</td></tr>
+              <tr><th scope="row">ActionCLIP</th><td class="l"></td><td>32.8</td><td>51.3</td><td>36.0</td><td>7.78</td></tr>
+              <tr class="grp"><th colspan="6" scope="rowgroup">General MLLMs</th></tr>
+              <tr class="ours"><th scope="row">InternVL3.5 8B</th><td class="l">general</td><td>27.7</td><td>51.7</td><td>39.4</td><td>0.26</td></tr>
+              <tr class="ours"><th scope="row">InternVL3.5 8B</th><td class="l">task-aware</td><td>35.4</td><td>52.4</td><td>44.2</td><td>0.33</td></tr>
+              <tr class="ours"><th scope="row">MiniCPM-V 4.5</th><td class="l">general</td><td>34.4</td><td>52.5</td><td>42.2</td><td>0.10</td></tr>
+              <tr class="ours"><th scope="row">MiniCPM-V 4.5</th><td class="l">task-aware</td><td class="best">38.3</td><td>53.6</td><td class="best">44.8</td><td>0.26</td></tr>
+              <tr class="grp"><th colspan="6" scope="rowgroup">Video-MLLMs</th></tr>
+              <tr class="ours"><th scope="row">VideoLLaVA 7B</th><td class="l">general</td><td>24.9</td><td>51.1</td><td>33.1</td><td>0.16</td></tr>
+              <tr class="ours"><th scope="row">VideoLLaVA 7B</th><td class="l">task-aware</td><td>27.3</td><td>51.0</td><td>35.8</td><td>0.22</td></tr>
+              <tr class="ours"><th scope="row">VideoLlama3 7B</th><td class="l">general</td><td>32.4</td><td>52.3</td><td>40.7</td><td>0.42</td></tr>
+              <tr class="ours"><th scope="row">VideoLlama3 7B</th><td class="l">task-aware</td><td>29.2</td><td>53.1</td><td>40.5</td><td>0.44</td></tr>
+              <tr class="ours"><th scope="row">VideoChat-R1 7B</th><td class="l">general</td><td>25.1</td><td>51.8</td><td>36.3</td><td>0.06</td></tr>
+              <tr class="ours"><th scope="row">VideoChat-R1 7B</th><td class="l">task-aware</td><td>31.6</td><td>51.9</td><td>42.7</td><td>0.13</td></tr>
+              <tr class="grp"><th colspan="6" scope="rowgroup">API MLLMs</th></tr>
+              <tr class="ours"><th scope="row">Gemini 2.5 Flash</th><td class="l">general</td><td>27.9</td><td>52.6</td><td>38.1</td><td>–</td></tr>
+              <tr class="ours"><th scope="row">Gemini 2.5 Flash</th><td class="l">task-aware</td><td>33.2</td><td class="best">53.9</td><td>43.0</td><td>–</td></tr>
+              <tr class="ours"><th scope="row">Qwen3-VL 235B A22B</th><td class="l">general</td><td>14.7</td><td>51.9</td><td>31.6</td><td>–</td></tr>
+              <tr class="ours"><th scope="row">Qwen3-VL 235B A22B</th><td class="l">task-aware</td><td>29.1</td><td>52.6</td><td>42.8</td><td>–</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tcap">Bold: best in each column. Speed was measured on NVIDIA GeForce RTX 3090 GPUs while evaluating the inter-pair protocol with distractors; it was not measured for the API models.</p>
+      </details>
+
+      <h3>Spatial relations and counting in images</h3>
+      <p>Before moving to video, the framework was tested on image classification tasks where CLIP's global embeddings are known to fall short. Some MLLM-to-Embedding configuration scores highest on every dataset except VSR. The best configurations lift the spatial average of CLIP-ViT-B/32 from 36.5 to 47.9 and its counting average from 31.5 to 65.7. The task-aware instruction helps counting for both models, by 13.4 and 15.3 points, but on spatial tasks it helps InternVL3.5 and hurts MiniCPM-V 4.5, probably because spatial understanding covers many sub-tasks, from position and distance to size and orientation, so a single instruction guides the model less.</p>
+      <div class="scroll">
+        <table class="data t3">
+          <thead>
+            <tr><th rowspan="2" scope="col">Model</th><th colspan="2" scope="colgroup" class="span">SpatialBench</th><th rowspan="2" scope="col">VSR</th><th colspan="2" scope="colgroup" class="span">What’s Up</th><th rowspan="2" scope="col">CountBench</th><th rowspan="2" scope="col">Visual7W-<br>Count</th><th rowspan="2" scope="col">Spatial<br>average</th><th rowspan="2" scope="col">Count<br>average</th><th rowspan="2" scope="col">Average</th></tr>
+            <tr><th scope="col">Indoor</th><th scope="col">Outdoor</th><th scope="col">A</th><th scope="col">B</th></tr>
+          </thead>
+          <tbody>
+            <tr class="rnd"><th scope="row">Random</th><td>29.8</td><td>29.8</td><td>50.0</td><td>25.0</td><td>25.0</td><td>10.0</td><td>10.0</td><td>31.9</td><td>17.5</td><td>24.7</td></tr>
+            <tr><th scope="row">CLIP-ViT-B/32</th><td>28.9</td><td>36.4</td><td>53.7</td><td>31.3</td><td>32.4</td><td>29.2</td><td>33.8</td><td>36.5</td><td>31.5</td><td>34.0</td></tr>
+            <tr><th scope="row">CLIP-ViT-H-14†</th><td>–</td><td>–</td><td class="best">54.5</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr><th scope="row">XVLM 16M†</th><td>–</td><td>–</td><td>–</td><td>50.7</td><td>33.1</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr><th scope="row">BLIP 14M†</th><td>–</td><td>–</td><td>–</td><td>38.8</td><td>38.2</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr><th scope="row">Zhang et al.†</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>30.7</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr><th scope="row">Singh et al.†</th><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>34.2</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+            <tr class="ours sep"><th scope="row">InternVL3.5 8B <small>general</small></th><td>37.9</td><td>35.9</td><td>51.6</td><td>63.3</td><td>27.9</td><td>43.9</td><td>50.4</td><td>43.3</td><td>47.2</td><td>45.3</td></tr>
+            <tr class="ours"><th scope="row">MiniCPM-V 4.5 <small>general</small></th><td>31.4</td><td>31.5</td><td>53.0</td><td class="best">78.6</td><td>32.4</td><td>50.1</td><td>50.6</td><td>45.4</td><td>50.4</td><td>47.9</td></tr>
+            <tr class="ours"><th scope="row">InternVL3.5 8B <small>task-aware</small></th><td class="best">38.6</td><td class="best">37.7</td><td>52.0</td><td>64.8</td><td class="best">46.3</td><td>68.6</td><td>52.5</td><td class="best">47.9</td><td>60.6</td><td class="best">54.3</td></tr>
+            <tr class="ours"><th scope="row">MiniCPM-V 4.5 <small>task-aware</small></th><td>35.0</td><td>34.6</td><td>51.4</td><td>36.7</td><td>36.3</td><td class="best">76.4</td><td class="best">55.0</td><td>38.8</td><td class="best">65.7</td><td>52.3</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tcap">Accuracy. Bold: best in each column. † Result reported in the respective paper; a dash means not reported.</p>
+
+      <h3>Ablations</h3>
+      <div class="duo">
+        <div>
+          <h4>Sentence encoder</h4>
+          <div class="scroll">
+            <table class="data">
+              <thead><tr><th scope="col">Encoder</th><th scope="col">Parameters</th><th scope="col">Dimensions</th><th scope="col">mAP</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">CLIP-ViT-L-14 <small>text tower</small></th><td>123M</td><td>768</td><td>33.5</td></tr>
+                <tr><th scope="row">all-MiniLM-L6-v2</th><td>23M</td><td>384</td><td>37.8</td></tr>
+                <tr><th scope="row">EmbeddingGemma</th><td>308M</td><td>768</td><td>36.7</td></tr>
+                <tr><th scope="row">GTE-Large <small>default</small></th><td>409M</td><td>1024</td><td class="best">38.3</td></tr>
+                <tr><th scope="row">mE5 Large Instruct</th><td>560M</td><td>1024</td><td>37.7</td></tr>
+                <tr><th scope="row">Qwen3 Embedding 0.6B</th><td>596M</td><td>1024</td><td>36.9</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="tcap">Inter-pair protocol, MiniCPM-V 4.5 with the task-aware instruction. The encoder matters little, and neither size nor dimensions predict the score.</p>
+        </div>
+        <div>
+          <h4>Frame rate</h4>
+          <div class="scroll">
+            <table class="data">
+              <thead><tr><th scope="col">Frames per second</th><th scope="col">Inter-pair<br><small>mAP</small></th><th scope="col">Intra-pair<br><small>Pair-mAP</small></th></tr></thead>
+              <tbody>
+                <tr><th scope="row">1</th><td class="best">38.3</td><td>53.6</td></tr>
+                <tr><th scope="row">3</th><td>37.3</td><td class="best">54.0</td></tr>
+                <tr><th scope="row">5</th><td>36.3</td><td>53.8</td></tr>
+                <tr><th scope="row">7</th><td>36.2</td><td>53.4</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="tcap">MiniCPM-V 4.5 with the task-aware instruction. Denser sampling does not help, so 1 frame per second is used.</p>
+        </div>
+      </div>
+      <h4>Sentence splitting with the maximum</h4>
+      <div class="scroll">
+        <table class="data t-small" style="max-width:620px">
+          <thead><tr><th scope="col">InternVL3.5 2B</th><th scope="col" class="l">Sentences</th><th scope="col">Spatial<br>average</th><th scope="col">Count<br>average</th><th scope="col">Average</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">General instruction</th><td class="l">One per sentence, maximum</td><td class="best">43.8</td><td>44.8</td><td>44.3</td></tr>
+            <tr><th scope="row">General instruction</th><td class="l">One per answer</td><td>34.5</td><td>49.7</td><td>42.1</td></tr>
+            <tr><th scope="row">Task-aware instruction</th><td class="l">One per sentence, maximum</td><td>43.7</td><td>50.7</td><td class="best">47.2</td></tr>
+            <tr><th scope="row">Task-aware instruction</th><td class="l">One per answer</td><td>35.3</td><td class="best">57.1</td><td>46.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tcap">Image tasks, accuracy averages. Embedding sentences separately and taking the maximum adds 8.4 to 9.3 points on spatial tasks, costs 4.9 to 6.4 on counting, and raises the overall average.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="errors" aria-labelledby="h-errors">
+  <div class="sec-in">
+    <h2 class="side" id="h-errors">Error analysis</h2>
+    <div class="body">
+      <p>Why are intra-pair scores so close to chance? We read the answers of MiniCPM-V 4.5, with the task-aware instruction, for the 97 clips of the open trunk and close trunk pair. Only 26 are fully correct. Each wrong answer is assigned to its most severe error mode, and in most failures the generated text, not the embedding step, is what goes wrong.</p>
+      <div class="err">
+        <div class="err-bar" aria-hidden="true"><span class="s1" style="flex:34 1 0">34</span><span class="s2" style="flex:12 1 0">12</span><span class="s3" style="flex:16 1 0">16</span><span class="s4" style="flex:9 1 0">9</span><span class="s5" style="flex:26 1 0">26</span></div>
+        <div class="err-scale" aria-hidden="true"><span>Most severe</span><span>97 answers in total</span></div>
+        <div class="tabs" role="tablist" aria-label="Error modes">
+          <button type="button" class="seg" role="tab" id="tab-e1" aria-controls="panel-e1" aria-selected="true" tabindex="0"><span class="sw s1" aria-hidden="true"></span>Generation errors and hallucination <b>34</b></button>
+          <button type="button" class="seg" role="tab" id="tab-e2" aria-controls="panel-e2" aria-selected="false" tabindex="-1"><span class="sw s2" aria-hidden="true"></span>Under-description <b>12</b></button>
+          <button type="button" class="seg" role="tab" id="tab-e3" aria-controls="panel-e3" aria-selected="false" tabindex="-1"><span class="sw s3" aria-hidden="true"></span>Temporal misunderstanding <b>16</b></button>
+          <button type="button" class="seg" role="tab" id="tab-e4" aria-controls="panel-e4" aria-selected="false" tabindex="-1"><span class="sw s4" aria-hidden="true"></span>Action assumption <b>9</b></button>
+          <button type="button" class="seg" role="tab" id="tab-e5" aria-controls="panel-e5" aria-selected="false" tabindex="-1"><span class="sw s5" aria-hidden="true"></span>Correct <b>26</b></button>
+        </div>
+        <div role="tabpanel" id="panel-e1" aria-labelledby="tab-e1">
+          <p class="panel-def">The model produces semantically incorrect descriptions or fabricated entities, objects or actions.</p>
+          <div class="cases">
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1a.png"><img src="figures/Figure_E1a.png" data-fig="E1a" loading="lazy" alt="Example (a): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(a) Model answer</span>A person is standing on the left side of the car, and another person is standing on the right side of the car. The person on the right side of the car opens the trunk of the car, and the person on the left side of the car also opens the trunk of the car. The person on the right side of the car is taking something out of the trunk of the car, and the person on the left side of the car is also taking something out of the trunk of the car. The person on the right side of the car is taking something out of the trunk of the car and putting it into a bag, and the person on the left side of the car is also taking something out of the trunk of the car and putting it into a bag. …</p>
+                <p><span class="lbl">Observation</span>Degenerated generation.</p>
+              </figcaption>
+            </figure>
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1b.png"><img src="figures/Figure_E1b.png" data-fig="E1b" loading="lazy" alt="Example (b): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(b) Model answer</span>A person is opening the trunk of a car, and then the trunk is closed.</p>
+                <p><span class="lbl">Observation</span>Incoherent answer.</p>
+              </figcaption>
+            </figure>
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1c.png"><img src="figures/Figure_E1c.png" data-fig="E1c" loading="lazy" alt="Example (c): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(c) Model answer</span>A person is standing on the roof of a car, the car door is open, the car trunk is open, and the person is moving.</p>
+                <p><span class="lbl">Observation</span>Hallucinated illogical person standing on the roof of a car.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <div role="tabpanel" id="panel-e2" aria-labelledby="tab-e2" hidden>
+          <p class="panel-def">The model provides a description that is factually correct but insufficiently expressive, omitting dynamic event details, for example any reference to the trunk of a vehicle when there is a trunk action.</p>
+          <div class="cases">
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1d.png"><img src="figures/Figure_E1d.png" data-fig="E1d" loading="lazy" alt="Example (d): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(d) Model answer</span>Two people are standing in the back of a pickup truck, and they are looking down at something.</p>
+                <p><span class="lbl">Observation</span>Statement with no key actions.</p>
+              </figcaption>
+            </figure>
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1e.png"><img src="figures/Figure_E1e.png" data-fig="E1e" loading="lazy" alt="Example (e): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(e) Model answer</span>A car is parked, and a person is getting in.</p>
+                <p><span class="lbl">Observation</span>Trunk-related actions are not mentioned.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <div role="tabpanel" id="panel-e3" aria-labelledby="tab-e3" hidden>
+          <p class="panel-def">The model identifies the correct action type but assigns an incorrect temporal direction, such as reversing “opening” and “closing” a trunk.</p>
+          <div class="cases">
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1f.png"><img src="figures/Figure_E1f.png" data-fig="E1f" loading="lazy" alt="Example (f): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(f) Model answer</span>A man is pushing a cooler on a dolly towards a blue truck. Another man is standing next to the truck, opening the tailgate. The man with the cooler moves the dolly towards the truck, and the other man continues to hold the tailgate open.</p>
+                <p><span class="lbl">Observation</span>Wrong temporal understanding since the tailgate is being closed.</p>
+              </figcaption>
+            </figure>
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1g.png"><img src="figures/Figure_E1g.png" data-fig="E1g" loading="lazy" alt="Example (g): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(g) Model answer</span>A man walks to the back of a car, opens the trunk, and places a box inside.</p>
+                <p><span class="lbl">Observation</span>Although the temporal direction within the close / open trunk pair is correctly determined, the next action should be unloading a box, not loading.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <div role="tabpanel" id="panel-e4" aria-labelledby="tab-e4" hidden>
+          <p class="panel-def">The model detects the high-level action but omits required intermediate steps, so the event sequence is incomplete or overly compressed, for example “walking to a vehicle and loading an object” without opening the trunk. It is not strictly an error, but it makes clips of the same class harder to retrieve.</p>
+          <div class="cases">
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1h.png"><img src="figures/Figure_E1h.png" data-fig="E1h" loading="lazy" alt="Example (h): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(h) Model answer</span>A man is walking towards a car, and another man is standing next to the car. The man in the black shirt walks up to the car and the man in the red shirt puts a box in the trunk.</p>
+                <p><span class="lbl">Observation</span>No mention to opening the trunk as intermediate action.</p>
+              </figcaption>
+            </figure>
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1i.png"><img src="figures/Figure_E1i.png" data-fig="E1i" loading="lazy" alt="Example (i): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(i) Model answer</span>A man is walking to the back of a car, a man is standing in the back of a car, a man is loading a suitcase into the back of a car.</p>
+                <p><span class="lbl">Observation</span>No mention to opening the tailgate as intermediate action.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <div role="tabpanel" id="panel-e5" aria-labelledby="tab-e5" hidden>
+          <p class="panel-def">26 of the 97 answers describe the clip correctly.</p>
+          <div class="cases">
+            <figure class="case">
+              <div class="strip-box"><a class="fig-link" href="figures/Figure_E1j.png"><img src="figures/Figure_E1j.png" data-fig="E1j" loading="lazy" alt="Example (j): filmstrip of four frames from an open trunk or close trunk clip."></a></div>
+              <figcaption>
+                <p class="ans"><span class="lbl">(j) Model answer</span>A man is standing next to a car, then he opens the trunk of the car.</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <p class="tcap">Supplementary Figure E.1 in the paper. Observations are the authors’ annotations.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="citation" aria-labelledby="h-cite">
+  <div class="sec-in">
+    <h2 class="side" id="h-cite">Citation</h2>
+    <div class="body">
+      <div class="bib">
+<pre><code id="bibtex">@inproceedings{sovabench2026rabasseda,
+  title     = {{SOVABench}: A Vehicle Surveillance Action Retrieval Benchmark for Multimodal Large Language Models},
+  author    = {Rabasseda, Oriol and Li, Zenjie and Nasrollahi, Kamal and Escalera, Sergio},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV) Workshops},
+  month     = {March},
+  year      = {2026},
+  pages     = {95--104},
+  doi       = {10.1109/WACVW68408.2026.00015}
+}</code></pre>
+      </div>
+      <div class="bib-actions"><button type="button" class="tag" id="copy-bib">Copy BibTeX</button></div>
+      <p class="sr-only" id="copy-status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <span></span>
+    <div>
+      <p><b>Acknowledgements.</b> This work has been partially supported by the Spanish project PID2022-136436NB-I00, by ICREA under the ICREA Academia programme, and by the Milestone Research Program at the University of Barcelona.</p>
+      <p>SOVABench builds on MEVA (<span class="nw">CC BY 4.0</span>) and VIRAT (VIRAT Video Dataset Usage Agreement) and does not redistribute their videos. Its metadata is released under <a class="nw" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Figures and results are from the paper, whose arXiv version is available under the same license.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script>
+(() => {
+  const DATA = {"metrics":{"inter":{"min":0,"max":50,"log":false,"ticks":[0,10,20,30,40,50],"random":3.4,"dp":1,"unit":"mAP","short":"inter-pair mAP","note":"Inter-pair protocol: mAP over 1,423 queries among 9,882 clips. Hover over a row, or focus it with the keyboard, to see all of its numbers."},"intra":{"min":50,"max":55,"log":false,"ticks":[50,51,52,53,54,55],"random":50.3,"dp":1,"unit":"Pair-mAP","short":"intra-pair Pair-mAP","note":"Intra-pair protocol: Pair-mAP over 2,300 queries. The axis spans only 5 points, from 50 to 55: every model is within 3.6 points of random."},"constr":{"min":0,"max":50,"log":false,"ticks":[0,10,20,30,40,50],"random":23.7,"dp":1,"unit":"mAP","short":"inter-pair mAP, no distractors","note":"Inter-pair protocol on the 1,423 queries alone, without distractors (supplementary Table C.1). Random rises to 23.7 mAP because all remaining clips show vehicle actions."},"speed":{"min":0.05,"max":50,"log":true,"ticks":[0.1,1,10],"random":null,"dp":2,"unit":"clips/s","short":"clips per second","note":"Clips processed per second while evaluating the inter-pair protocol with distractors, on NVIDIA GeForce RTX 3090 GPUs (supplementary Table C.1). Logarithmic scale. Speed was not measured for the API models."}},"models":{"clip_l14":{"name":"CLIP-ViT-L-14","family":"Contrastive image-VLM","mllm":false,"values":{"inter":[29.1],"intra":[51.3],"constr":[37.4],"speed":[22.88]}},"siglip2":{"name":"SigLIP2-Giant","family":"Contrastive image-VLM","mllm":false,"values":{"inter":[30.6],"intra":[51.1],"constr":[38.7],"speed":[3.94]}},"meru":{"name":"MERU","family":"Contrastive image-VLM","mllm":false,"values":{"inter":[28.6],"intra":[51.3],"constr":[36.9],"speed":[21.25]}},"videoclip":{"name":"VideoCLIP","family":"Contrastive video-VLM","mllm":false,"values":{"inter":[34.5],"intra":[51.4],"constr":[41.4],"speed":[0.47]}},"clip4clip":{"name":"CLIP4Clip","family":"Contrastive video-VLM","mllm":false,"values":{"inter":[36.6],"intra":[51.4],"constr":[36.6],"speed":[9.63]}},"actionclip":{"name":"ActionCLIP","family":"Contrastive video-VLM","mllm":false,"values":{"inter":[32.8],"intra":[51.3],"constr":[36.0],"speed":[7.78]}},"internvl":{"name":"InternVL3.5 8B","family":"General MLLM","mllm":true,"values":{"inter":[27.7,35.4],"intra":[51.7,52.4],"constr":[39.4,44.2],"speed":[0.26,0.33]}},"minicpm":{"name":"MiniCPM-V 4.5","family":"General MLLM","mllm":true,"values":{"inter":[34.4,38.3],"intra":[52.5,53.6],"constr":[42.2,44.8],"speed":[0.1,0.26]}},"videollava":{"name":"VideoLLaVA 7B","family":"Video-MLLM","mllm":true,"values":{"inter":[24.9,27.3],"intra":[51.1,51.0],"constr":[33.1,35.8],"speed":[0.16,0.22]}},"videollama3":{"name":"VideoLlama3 7B","family":"Video-MLLM","mllm":true,"values":{"inter":[32.4,29.2],"intra":[52.3,53.1],"constr":[40.7,40.5],"speed":[0.42,0.44]}},"videochat":{"name":"VideoChat-R1 7B","family":"Video-MLLM","mllm":true,"values":{"inter":[25.1,31.6],"intra":[51.8,51.9],"constr":[36.3,42.7],"speed":[0.06,0.13]}},"gemini":{"name":"Gemini 2.5 Flash","family":"API MLLM","mllm":true,"values":{"inter":[27.9,33.2],"intra":[52.6,53.9],"constr":[38.1,43.0],"speed":null}},"qwen3":{"name":"Qwen3-VL 235B A22B","family":"API MLLM","mllm":true,"values":{"inter":[14.7,29.1],"intra":[51.9,52.6],"constr":[31.6,42.8],"speed":null}}}};
+  const ARROW = "\u2192";
+
+  /* ---------- Figures: show the expected file name if an image is missing ---------- */
+  function markMissing(img) {
+    const box = document.createElement("span");
+    box.className = "ph-missing";
+    box.textContent = img.getAttribute("src");
+    box.title = "Missing file: " + img.getAttribute("src");
+    const link = img.closest("a.fig-link");
+    if (link) {
+      link.removeAttribute("href");
+      link.style.cursor = "default";
+    }
+    img.replaceWith(box);
+  }
+  document.querySelectorAll("img[data-fig]").forEach(img => {
+    if (img.complete && img.naturalWidth === 0) markMissing(img);
+    else img.addEventListener("error", () => markMissing(img), { once: true });
+  });
+
+  /* ---------- Results explorer ---------- */
+  const xp = document.getElementById("xp");
+  const body = document.getElementById("xp-body");
+  const grid = document.getElementById("xp-grid");
+  const axis = document.getElementById("xp-axis");
+  const unit = document.getElementById("xp-unit");
+  const note = document.getElementById("xp-note");
+  const rows = Array.from(body.querySelectorAll(".xp-row"));
+  const familyOrder = Array.from(body.children).filter(el => !el.classList.contains("xp-grid"));
+  const metricButtons = Array.from(document.querySelectorAll(".seg[data-metric]"));
+  const orderButtons = Array.from(document.querySelectorAll(".seg[data-order]"));
+  let metric = "inter", order = "family";
+
+  const pos = (m, v) => {
+    const a = DATA.metrics[m];
+    const f = a.log ? (Math.log10(v) - Math.log10(a.min)) / (Math.log10(a.max) - Math.log10(a.min))
+                    : (v - a.min) / (a.max - a.min);
+    return Math.max(0, Math.min(1, f)) * 100;
+  };
+  const fmt = (m, v) => v.toFixed(DATA.metrics[m].dp);
+  const best = (m, model) => {
+    const v = model.values[m];
+    if (!v) return -Infinity;
+    return Math.max(...v.filter(x => x !== null));
+  };
+
+  function drawAxis() {
+    const a = DATA.metrics[metric];
+    axis.replaceChildren();
+    grid.querySelectorAll(".xp-gl").forEach(el => el.remove());
+    a.ticks.forEach((t, i) => {
+      const s = document.createElement("span");
+      s.className = "xp-tick" + (i === 0 && pos(metric, t) < 1 ? " first" : "") + (i === a.ticks.length - 1 && pos(metric, t) > 99 ? " last" : "");
+      s.style.left = pos(metric, t) + "%";
+      s.textContent = t;
+      axis.append(s);
+      const g = document.createElement("span");
+      g.className = "xp-gl";
+      g.style.left = pos(metric, t) + "%";
+      grid.prepend(g);
+    });
+    const rand = grid.querySelector(".xp-rand");
+    if (a.random !== null) {
+      const l = document.createElement("span");
+      l.className = "xp-rlab" + (pos(metric, a.random) < 12 ? " left" : "");
+      l.style.left = pos(metric, a.random) + "%";
+      l.textContent = "random " + fmt(metric, a.random);
+      axis.append(l);
+      rand.hidden = false;
+      rand.style.left = pos(metric, a.random) + "%";
+    } else {
+      rand.hidden = true;
+    }
+    unit.textContent = a.unit;
+    document.getElementById("key-random").hidden = a.random === null;
+    note.textContent = a.note;
+  }
+
+  function drawRows() {
+    rows.forEach(tr => {
+      const model = DATA.models[tr.dataset.key];
+      const v = model.values[metric];
+      const val = tr.querySelector(".xp-val");
+      const g = tr.querySelector(".dot-g"), t = tr.querySelector(".dot-t"), c = tr.querySelector(".dot-c"), link = tr.querySelector(".xp-link");
+      val.replaceChildren();
+      if (!v) {
+        [g, t, c, link].forEach(el => { if (el) el.hidden = true; });
+        const na = document.createElement("span");
+        na.className = "na";
+        na.textContent = "not measured";
+        val.append(na);
+        return;
+      }
+      if (model.mllm) {
+        const pg = pos(metric, v[0]), pt = pos(metric, v[1]);
+        g.hidden = t.hidden = link.hidden = false;
+        g.style.left = pg + "%";
+        t.style.left = pt + "%";
+        link.style.left = Math.min(pg, pt) + "%";
+        link.style.width = Math.abs(pt - pg) + "%";
+        const sg = document.createElement("span"); sg.className = "g"; sg.textContent = fmt(metric, v[0]);
+        const ar = document.createElement("span"); ar.className = "arr"; ar.textContent = ARROW;
+        const bt = document.createElement("b"); bt.textContent = fmt(metric, v[1]);
+        val.append(sg, ar, bt);
+      } else {
+        c.hidden = false;
+        c.style.left = pos(metric, v[0]) + "%";
+        const b = document.createElement("span"); b.textContent = fmt(metric, v[0]);
+        val.append(b);
+      }
+    });
+  }
+
+  function arrange() {
+    const list = order === "family" ? familyOrder
+      : rows.slice().sort((a, b) => best(metric, DATA.models[b.dataset.key]) - best(metric, DATA.models[a.dataset.key]));
+    list.forEach(el => body.append(el));
+    xp.classList.toggle("ranked", order === "score");
+  }
+
+  function render() {
+    drawAxis();
+    drawRows();
+    arrange();
+    metricButtons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.metric === metric)));
+    orderButtons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.order === order)));
+  }
+  metricButtons.forEach(b => b.addEventListener("click", () => { metric = b.dataset.metric; render(); }));
+  orderButtons.forEach(b => b.addEventListener("click", () => { order = b.dataset.order; render(); }));
+  render();
+
+  /* ---------- Tooltip (hover and keyboard focus) ---------- */
+  const tip = document.getElementById("tip");
+  function fill(title, lines) {
+    tip.replaceChildren();
+    const t = document.createElement("div");
+    t.className = "tip-t";
+    t.textContent = title;
+    tip.append(t);
+    lines.forEach(([value, label]) => {
+      const r = document.createElement("div");
+      r.className = "tip-r";
+      const b = document.createElement("b");
+      b.textContent = value;
+      const s = document.createElement("span");
+      s.textContent = label;
+      r.append(b, s);
+      tip.append(r);
+    });
+  }
+  function place(x, y) {
+    tip.hidden = false;
+    const pad = 12, w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = x + 16, top = y + 16;
+    if (left + w > innerWidth - pad) left = Math.max(pad, x - w - 16);
+    if (top + h > innerHeight - pad) top = Math.max(pad, y - h - 16);
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+  function hide() { tip.hidden = true; }
+  let tipSource = null, tipEl = null;
+  function placeNear(el) {
+    const r = el.getBoundingClientRect();
+    place(Math.min(r.right - 40, innerWidth - 40), r.top + 8);
+  }
+  function rowContent(tr) {
+    const model = DATA.models[tr.dataset.key];
+    const lines = ["inter", "intra", "constr", "speed"].map(m => {
+      const v = model.values[m];
+      const label = DATA.metrics[m].short;
+      if (!v) return ["not measured", label];
+      return [model.mllm ? `${fmt(m, v[0])} ${ARROW} ${fmt(m, v[1])}` : fmt(m, v[0]), label];
+    });
+    fill(model.mllm ? `${model.name}: general ${ARROW} task-aware instruction` : `${model.name}, ${model.family}`, lines);
+  }
+  function wire(el, build) {
+    el.addEventListener("pointermove", e => {
+      if (e.pointerType === "touch") return;
+      build(el); tipSource = "pointer"; tipEl = el; place(e.clientX, e.clientY);
+    });
+    el.addEventListener("pointerleave", () => { if (tipSource === "pointer") hide(); });
+    el.addEventListener("focus", () => {
+      if (!el.matches(":focus-visible")) return;
+      build(el); tipSource = "focus"; tipEl = el; placeNear(el);
+    });
+    el.addEventListener("blur", () => { if (tipSource === "focus") hide(); });
+  }
+  rows.forEach(tr => wire(tr, rowContent));
+  addEventListener("scroll", () => {
+    if (tip.hidden) return;
+    if (tipSource === "focus" && tipEl) placeNear(tipEl); else hide();
+  }, { passive: true });
+  addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+
+  /* ---------- Error-mode tabs ---------- */
+  const tabs = Array.from(document.querySelectorAll('.tabs [role="tab"]'));
+  function selectTab(tab) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => selectTab(t));
+    t.addEventListener("keydown", e => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  });
+
+  /* ---------- Copy BibTeX ---------- */
+  const btn = document.getElementById("copy-bib");
+  const code = document.getElementById("bibtex");
+  const status = document.getElementById("copy-status");
+  btn.addEventListener("click", async () => {
+    const text = code.textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (err) {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      sel.removeAllRanges();
+    }
+    btn.textContent = ok ? "Copied" : "Select and copy";
+    status.textContent = ok ? "BibTeX copied to the clipboard." : "Copying failed. Select the BibTeX text and copy it.";
+    setTimeout(() => { btn.textContent = "Copy BibTeX"; }, 2000);
+  });
+})();
+</script>
+</body>
+</html>
